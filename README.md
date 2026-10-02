@@ -1,6 +1,6 @@
-# mac-unity-grid
+# griddy
 
-Ubuntu **Unity-style 2×2 workspaces and window snapping** for macOS.
+**Unity-like grid for macOS**: Ubuntu Unity-style 2×2 workspaces and window snapping.
 
 macOS Spaces only sit in a row. This turns them into a 2×2 grid you move around with the
 arrow keys, as in Ubuntu 16.04's Unity, with a grid pop-up, a menu-bar indicator and
@@ -24,8 +24,8 @@ arrow keys, as in Ubuntu 16.04's Unity, with a grid pop-up, a menu-bar indicator
 Requires macOS 14+ and [Homebrew](https://brew.sh).
 
 ```bash
-git clone https://github.com/<your-username>/mac-unity-grid.git
-cd mac-unity-grid
+git clone https://github.com/<your-username>/griddy.git
+cd griddy
 ./install.sh
 ```
 

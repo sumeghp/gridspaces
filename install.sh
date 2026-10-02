@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# mac-unity-grid installer: Ubuntu Unity-style 2x2 workspaces + window snapping for macOS
+# griddy installer: Ubuntu Unity-style 2x2 workspaces + window snapping for macOS
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")" && pwd)"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Removes the mac-unity-grid config. Leaves Hammerspoon and Rectangle installed.
+# Removes the griddy config. Leaves Hammerspoon and Rectangle installed.
 set -euo pipefail
 
 HS_DIR="$HOME/.hammerspoon"

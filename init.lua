@@ -1,5 +1,5 @@
 require("hs.ipc") -- lets the `hs` terminal command talk to Hammerspoon
--- Unity-style 2x2 workspace grid: Ctrl+Alt+arrows
+-- griddy: Unity-like grid for macOS. 2x2 workspace grid on Ctrl+Alt+arrows
 -- Needs Mission Control shortcuts "Switch to Desktop 1-4" = Ctrl+1..4
 local cols, rows = 2, 2
 
