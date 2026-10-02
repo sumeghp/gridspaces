@@ -24,7 +24,7 @@ arrow keys, as in Ubuntu 16.04's Unity, with a grid pop-up, a menu-bar indicator
 Requires macOS 14+ and [Homebrew](https://brew.sh).
 
 ```bash
-git clone https://github.com/<your-username>/griddy.git
+git clone https://github.com/sumeghp/griddy.git
 cd griddy
 ./install.sh
 ```
