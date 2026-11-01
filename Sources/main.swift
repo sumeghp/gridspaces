@@ -215,12 +215,37 @@ enum Synth {
 
 enum WindowMover {
     private static var busy = false
+    private static var axEnabledPIDs = Set<pid_t>()
+
+    /// Roles that react to a click, so pressing there would not start a window drag.
+    private static let interactiveRoles: Set<String> = [
+        "AXButton", "AXTextField", "AXTextArea", "AXSearchField", "AXComboBox", "AXRadioButton",
+        "AXCheckBox", "AXPopUpButton", "AXMenuButton", "AXLink", "AXTab", "AXTabGroup", "AXSlider",
+        "AXSegmentedControl", "AXDisclosureTriangle", "AXIncrementor", "AXMenuBar", "AXMenuBarItem",
+        "AXMenuItem", "AXImage", "AXCell", "AXRow", "AXOutline", "AXTable", "AXList", "AXScrollBar",
+    ]
 
     static func moveFocusedWindow(to index: Int) {
-        guard !busy,
-              let app = NSWorkspace.shared.frontmostApplication,
-              let window = element(AXUIElementCreateApplication(app.processIdentifier), kAXFocusedWindowAttribute),
-              let grab = grabPoint(for: window)
+        guard !busy, let app = NSWorkspace.shared.frontmostApplication else { NSSound.beep(); return }
+        let pid = app.processIdentifier
+        let axApp = AXUIElementCreateApplication(pid)
+
+        // Chromium/Electron apps (Claude, VS Code, Slack, Chrome…) only expose their title-bar
+        // controls once asked to; without that we can't tell buttons from empty title bar.
+        if !axEnabledPIDs.contains(pid) && isChromiumBased(app) {
+            axEnabledPIDs.insert(pid)
+            AXUIElementSetAttributeValue(axApp, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+            AXUIElementSetAttributeValue(axApp, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+            busy = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                busy = false
+                WindowMover.moveFocusedWindow(to: index)
+            }
+            return
+        }
+
+        guard let window = element(axApp, kAXFocusedWindowAttribute),
+              let grab = grabPoint(for: window, pid: pid)
         else { NSSound.beep(); return }
 
         busy = true
@@ -229,9 +254,10 @@ enum WindowMover {
 
         Synth.mouse(.mouseMoved, at: grab, src)
         Synth.mouse(.leftMouseDown, at: grab, src)
+        Synth.mouse(.leftMouseDragged, at: CGPoint(x: grab.x + 1, y: grab.y), src)
         Synth.mouse(.leftMouseDragged, at: grab, src)
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
             Synth.switchToDesktop(index)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
                 Synth.mouse(.leftMouseUp, at: grab, src)
@@ -244,14 +270,74 @@ enum WindowMover {
         }
     }
 
-    /// A point on the title bar just right of the traffic-light buttons.
-    private static func grabPoint(for window: AXUIElement) -> CGPoint? {
-        if let zoom = element(window, kAXZoomButtonAttribute),
-           let pos = point(zoom, kAXPositionAttribute), let size = size(zoom, kAXSizeAttribute) {
-            return CGPoint(x: pos.x + size.width + 8, y: pos.y + size.height / 2)
-        }
+    private static func isChromiumBased(_ app: NSRunningApplication) -> Bool {
+        guard let url = app.bundleURL else { return false }
+        let fw = url.appendingPathComponent("Contents/Frameworks")
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: fw.path)) ?? []
+        return names.contains { $0.hasPrefix("Electron Framework") || $0.hasSuffix("Framework.framework") && $0.contains("Chrom") }
+            || app.bundleIdentifier?.hasPrefix("com.google.Chrome") == true
+            || app.bundleIdentifier?.hasPrefix("com.microsoft.edgemac") == true
+            || app.bundleIdentifier?.hasPrefix("com.brave.Browser") == true
+    }
+
+    /// Finds an empty, draggable spot in the window's title bar: scans the top strip and asks
+    /// Accessibility what sits under each point, skipping buttons, tabs, fields and the like.
+    private static func grabPoint(for window: AXUIElement, pid: pid_t) -> CGPoint? {
         guard let pos = point(window, kAXPositionAttribute), let size = size(window, kAXSizeAttribute) else { return nil }
-        return CGPoint(x: pos.x + min(90, size.width / 2), y: pos.y + 12)
+        let frame = CGRect(origin: pos, size: size)
+
+        var startX = frame.minX + 80
+        var rows: [CGFloat] = [frame.minY + 6, frame.minY + 14]
+        if let zoom = element(window, kAXZoomButtonAttribute),
+           let zp = point(zoom, kAXPositionAttribute), let zs = self.size(zoom, kAXSizeAttribute) {
+            startX = zp.x + zs.width + 8
+            rows.insert(zp.y + zs.height / 2, at: 0)
+        }
+
+        // Centre of the title bar first (usually the title or empty space), then sweep left → right.
+        var xs: [CGFloat] = [frame.midX]
+        var x = startX
+        while x < frame.maxX - 40 { xs.append(x); x += 22 }
+
+        let systemWide = AXUIElementCreateSystemWide()
+        for y in rows {
+            for x in xs {
+                let p = CGPoint(x: x, y: y)
+                if isDraggable(at: p, systemWide: systemWide, pid: pid) { return p }
+            }
+        }
+        // Nothing clearly empty found: fall back to the old spot only if the app is a native one.
+        if let zoom = element(window, kAXZoomButtonAttribute),
+           let zp = point(zoom, kAXPositionAttribute), let zs = self.size(zoom, kAXSizeAttribute),
+           !axEnabledPIDs.contains(pid) {
+            return CGPoint(x: zp.x + zs.width + 8, y: zp.y + zs.height / 2)
+        }
+        return nil
+    }
+
+    private static func isDraggable(at p: CGPoint, systemWide: AXUIElement, pid: pid_t) -> Bool {
+        var hit: AXUIElement?
+        guard AXUIElementCopyElementAtPosition(systemWide, Float(p.x), Float(p.y), &hit) == .success,
+              let el = hit else { return false }
+        var hitPID: pid_t = 0
+        AXUIElementGetPid(el, &hitPID)
+        guard hitPID == pid else { return false }        // something else is covering the window
+
+        var v: CFTypeRef?
+        let role = AXUIElementCopyAttributeValue(el, kAXRoleAttribute as CFString, &v) == .success ? (v as? String ?? "") : ""
+        if interactiveRoles.contains(role) { return false }
+
+        // An element inside a button/tab (e.g. its label or icon) isn't safe either.
+        var parent: AXUIElement? = el
+        for _ in 0..<3 {
+            guard let current = parent, let up = element(current, kAXParentAttribute) else { break }
+            var pr: CFTypeRef?
+            let parentRole = AXUIElementCopyAttributeValue(up, kAXRoleAttribute as CFString, &pr) == .success ? (pr as? String ?? "") : ""
+            if ["AXButton", "AXTab", "AXTabGroup", "AXLink", "AXRadioButton", "AXPopUpButton", "AXMenuButton"].contains(parentRole) { return false }
+            if parentRole == "AXWindow" { break }
+            parent = up
+        }
+        return true
     }
 
     private static func element(_ el: AXUIElement, _ attr: String) -> AXUIElement? {
