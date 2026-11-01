@@ -1,8 +1,8 @@
-# griddy
+# GridSpaces
 
 **Unity-style 2×2 workspaces for macOS.** A small native menu-bar app.
 
-macOS lines up Spaces in a single row. Griddy arranges Desktops 1–4 as a 2×2 grid, as
+macOS lines up Spaces in a single row. GridSpaces arranges Desktops 1–4 as a 2×2 grid, as
 in Ubuntu's Unity. You move around it with the arrow keys and can take the current
 window with you. A frosted-glass HUD shows where you are.
 
@@ -29,15 +29,15 @@ Requires macOS 13 or later (vertical slides need macOS 14) and Apple's Command L
 The script offers to install the tools if they're missing. Xcode is not needed.
 
 ```bash
-git clone https://github.com/sumeghp/griddy.git
-cd griddy
+git clone https://github.com/sumeghp/gridspaces.git
+cd gridspaces
 ./install.sh
 ```
 
 Then:
-1. Allow **Accessibility** and **Screen Recording** for Griddy when macOS asks
+1. Allow **Accessibility** and **Screen Recording** for GridSpaces when macOS asks
    (System Settings → Privacy & Security).
-2. Quit Griddy from its menu and open it again from `~/Applications` so Screen Recording
+2. Quit GridSpaces from its menu and open it again from `~/Applications` so Screen Recording
    takes effect.
 3. Make sure you have 4 desktops: open Mission Control and click **+**.
 4. If `⌃⌥ + arrows` doesn't switch desktops, log out and back in once.
@@ -53,15 +53,15 @@ The installer also turns on macOS's `⌃1`–`⌃4` "Switch to Desktop" shortcut
 
 ## How it works
 
-macOS has no public API for Spaces, so Griddy combines a few well-known techniques:
+macOS has no public API for Spaces, so GridSpaces combines a few well-known techniques:
 
-- **Grid**: Desktops 1–4 map to a 2×2 layout. Griddy reads the current desktop through
+- **Grid**: Desktops 1–4 map to a 2×2 layout. GridSpaces reads the current desktop through
   private CoreGraphics (SkyLight) calls, works out the neighbouring cell, and sends
   macOS's own `⌃N` "Switch to Desktop" shortcut.
-- **Carrying windows**: Apple blocks direct "move window to Space" calls. Griddy instead
+- **Carrying windows**: Apple blocks direct "move window to Space" calls. GridSpaces instead
   holds the window's title bar just right of the traffic-light buttons, switches desktop,
   then lets go, the same trick Amethyst uses.
-- **Vertical slides**: macOS always animates Spaces sideways. For up/down moves Griddy
+- **Vertical slides**: macOS always animates Spaces sideways. For up/down moves GridSpaces
   snapshots the screen with ScreenCaptureKit and covers it while the real switch happens.
   It then snapshots the new desktop, slides the two pictures vertically and uncovers the
   screen. This is why Screen Recording permission is needed.
@@ -74,7 +74,7 @@ macOS has no public API for Spaces, so Griddy combines a few well-known techniqu
 - Carrying windows doesn't work for full-screen windows. It may also fail for apps without
   a normal title bar.
 - Built for a single display, using the desktops on the screen under the pointer.
-- If another app (e.g. Rectangle) already uses `⌃⌥ + arrows`, Griddy's menu lists which
+- If another app (e.g. Rectangle) already uses `⌃⌥ + arrows`, GridSpaces's menu lists which
   shortcuts are taken.
 - Each rebuild changes the app's ad-hoc signature, so macOS asks for permissions again.
 
@@ -93,8 +93,8 @@ If that doesn't help, reinstall the tools:
 
 ## Previous version
 
-The first griddy was built on Hammerspoon and Rectangle, and also did window snapping.
-It's preserved on the [`v1-hammerspoon`](https://github.com/sumeghp/griddy/tree/v1-hammerspoon) branch.
+The first version (then called griddy) was built on Hammerspoon and Rectangle, and also did window snapping.
+It's preserved on the [`v1-hammerspoon`](https://github.com/sumeghp/gridspaces/tree/v1-hammerspoon) branch.
 If you have it installed, run its `uninstall.sh` before installing this version.
 
 ## License

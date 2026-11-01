@@ -1,4 +1,4 @@
-// Griddy — Unity-style 2×2 grid for macOS Spaces. https://github.com/sumeghp/griddy
+// GridSpaces — Unity-style 2×2 grid for macOS Spaces. https://github.com/sumeghp/gridspaces
 //
 //   ⌃⌥ + Arrow        switch to the neighbouring Space in the grid
 //   ⇧⌃⌥ + Arrow       carry the focused window to that Space
@@ -559,7 +559,7 @@ final class HUD {
 
 @available(macOS 14.0, *)
 enum ScreenGrab {
-    /// Captures `screen`, leaving out Griddy's own windows (HUD, transition overlay).
+    /// Captures `screen`, leaving out GridSpaces's own windows (HUD, transition overlay).
     static func capture(_ screen: NSScreen, completion: @escaping (CGImage?) -> Void) {
         guard let displayID = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID else {
             completion(nil); return
@@ -838,7 +838,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .full: label = name
         }
         button.title = label.isEmpty ? "" : " " + label
-        button.toolTip = "Griddy — \(name)"
+        button.toolTip = "GridSpaces — \(name)"
     }
 
     // MARK: Menu
@@ -848,7 +848,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.removeAllItems()
 
         let where_ = snapshot.index.map { "\(Grid.names[$0]) · Desktop \($0 + 1)" } ?? "Full-screen app"
-        addInfo("Griddy — \(where_)")
+        addInfo("GridSpaces — \(where_)")
         menu.addItem(.separator())
 
         for i in 0..<4 {
@@ -926,7 +926,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(login)
 
         menu.addItem(.separator())
-        let quit = NSMenuItem(title: "Quit Griddy", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let quit = NSMenuItem(title: "Quit GridSpaces", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quit)
     }
 

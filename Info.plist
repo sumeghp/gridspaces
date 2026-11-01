@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>Griddy</string>
+    <string>GridSpaces</string>
     <key>CFBundleDisplayName</key>
-    <string>Griddy</string>
+    <string>GridSpaces</string>
     <key>CFBundleIdentifier</key>
-    <string>in.sumegh.griddy</string>
+    <string>in.sumegh.GridSpaces</string>
     <key>CFBundleExecutable</key>
-    <string>Griddy</string>
+    <string>GridSpaces</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>

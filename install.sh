@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# griddy installer: builds Griddy.app, installs it into ~/Applications and launches it.
+# GridSpaces installer: builds GridSpaces.app, installs it into ~/Applications and launches it.
 set -euo pipefail
 cd "$(dirname "$0")"
 
-BUNDLE_ID="in.sumegh.griddy"
+BUNDLE_ID="in.sumegh.GridSpaces"
 DEST="$HOME/Applications"
 
 echo "==> Checking for the Swift compiler"
@@ -16,29 +16,29 @@ fi
 
 if [ -f "$HOME/.hammerspoon/init.lua" ] && grep -q "griddy" "$HOME/.hammerspoon/init.lua"; then
   echo
-  echo "!!  The old Hammerspoon version of griddy is still installed and uses the same shortcuts."
+  echo "!!  The old Hammerspoon version (griddy) is still installed and uses the same shortcuts."
   echo "    Remove it first, then run ./install.sh again:"
   echo "      mv ~/.hammerspoon/init.lua ~/.hammerspoon/init.lua.griddy-v1 && killall Hammerspoon"
   exit 1
 fi
 
-echo "==> Building Griddy.app"
-APP="build/Griddy.app"
+echo "==> Building GridSpaces.app"
+APP="build/GridSpaces.app"
 rm -rf build
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 xcrun swiftc -O \
   -target "$(uname -m)-apple-macos13.0" \
   -framework Cocoa -framework Carbon -framework ServiceManagement -framework ScreenCaptureKit \
-  -o "$APP/Contents/MacOS/Griddy" Sources/main.swift
+  -o "$APP/Contents/MacOS/GridSpaces" Sources/main.swift
 cp Info.plist "$APP/Contents/Info.plist"
 codesign --force --sign - "$APP"
 
 echo "==> Installing into $DEST"
-pkill -x Griddy 2>/dev/null || true
-pkill -x GridSpaces 2>/dev/null || true          # earlier prototype name
+pkill -x GridSpaces 2>/dev/null || true
+pkill -x Griddy 2>/dev/null || true          # brief earlier name
 sleep 0.5
 mkdir -p "$DEST"
-rm -rf "$DEST/Griddy.app" "$DEST/GridSpaces.app"
+rm -rf "$DEST/GridSpaces.app" "$DEST/Griddy.app"
 cp -R "$APP" "$DEST/"
 rm -rf build   # keep only one copy of the app on disk
 
@@ -58,11 +58,11 @@ killall Dock 2>/dev/null || true
 tccutil reset Accessibility "$BUNDLE_ID" >/dev/null 2>&1 || true
 tccutil reset ScreenCapture "$BUNDLE_ID" >/dev/null 2>&1 || true
 
-open "$DEST/Griddy.app"
+open "$DEST/GridSpaces.app"
 cat <<'EOF'
 
-✅ Griddy is installed in ~/Applications and running (look for the 2×2 icon in your menu bar).
+✅ GridSpaces is installed in ~/Applications and running (look for the 2×2 icon in your menu bar).
    1. Allow Accessibility and Screen Recording when macOS asks.
-   2. Quit Griddy from its menu and open it again so Screen Recording takes effect.
+   2. Quit GridSpaces from its menu and open it again so Screen Recording takes effect.
    3. Make sure you have 4 desktops (Mission Control → +).
 EOF
