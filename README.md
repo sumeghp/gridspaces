@@ -94,7 +94,7 @@ If that doesn't help, reinstall the tools:
 ## Previous version
 
 The first griddy was built on Hammerspoon and Rectangle, and also did window snapping.
-It's preserved at the [`v1-hammerspoon`](https://github.com/sumeghp/griddy/tree/v1-hammerspoon) tag.
+It's preserved on the [`v1-hammerspoon`](https://github.com/sumeghp/griddy/tree/v1-hammerspoon) branch.
 If you have it installed, run its `uninstall.sh` before installing this version.
 
 ## License
