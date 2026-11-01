@@ -1,69 +1,68 @@
 #!/usr/bin/env bash
-# griddy installer: Ubuntu Unity-style 2x2 workspaces + window snapping for macOS
+# griddy installer: builds Griddy.app, installs it into ~/Applications and launches it.
 set -euo pipefail
+cd "$(dirname "$0")"
 
-REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
-HS_DIR="$HOME/.hammerspoon"
+BUNDLE_ID="in.sumegh.griddy"
+DEST="$HOME/Applications"
 
-echo "==> Checking Homebrew"
-if ! command -v brew >/dev/null; then
-  echo "Homebrew is required: https://brew.sh" >&2
+echo "==> Checking for the Swift compiler"
+if ! xcrun --find swiftc >/dev/null 2>&1; then
+  echo "    Not found. Installing Apple's Command Line Tools…"
+  xcode-select --install || true
+  echo "    Finish the installer window, then run ./install.sh again."
   exit 1
 fi
 
-echo "==> Installing Hammerspoon and Rectangle"
-brew install --cask hammerspoon rectangle
-
-echo "==> Installing Hammerspoon config"
-mkdir -p "$HS_DIR"
-if [ -f "$HS_DIR/init.lua" ] && ! cmp -s "$HS_DIR/init.lua" "$REPO_DIR/init.lua"; then
-  backup="$HS_DIR/init.lua.backup-$(date +%Y%m%d-%H%M%S)"
-  cp "$HS_DIR/init.lua" "$backup"
-  echo "    Existing config backed up to $backup"
+if [ -f "$HOME/.hammerspoon/init.lua" ] && grep -q "griddy" "$HOME/.hammerspoon/init.lua"; then
+  echo
+  echo "!!  The old Hammerspoon version of griddy is still installed and uses the same shortcuts."
+  echo "    Remove it first, then run ./install.sh again:"
+  echo "      mv ~/.hammerspoon/init.lua ~/.hammerspoon/init.lua.griddy-v1 && killall Hammerspoon"
+  exit 1
 fi
-cp "$REPO_DIR/init.lua" "$HS_DIR/init.lua"
 
-echo "==> Enabling Mission Control shortcuts Ctrl+1..4 (Switch to Desktop 1-4)"
+echo "==> Building Griddy.app"
+APP="build/Griddy.app"
+rm -rf build
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+xcrun swiftc -O \
+  -target "$(uname -m)-apple-macos13.0" \
+  -framework Cocoa -framework Carbon -framework ServiceManagement -framework ScreenCaptureKit \
+  -o "$APP/Contents/MacOS/Griddy" Sources/main.swift
+cp Info.plist "$APP/Contents/Info.plist"
+codesign --force --sign - "$APP"
+
+echo "==> Installing into $DEST"
+pkill -x Griddy 2>/dev/null || true
+pkill -x GridSpaces 2>/dev/null || true          # earlier prototype name
+sleep 0.5
+mkdir -p "$DEST"
+rm -rf "$DEST/Griddy.app" "$DEST/GridSpaces.app"
+cp -R "$APP" "$DEST/"
+rm -rf build   # keep only one copy of the app on disk
+
+echo "==> Enabling Mission Control shortcuts ⌃1–⌃4 (Switch to Desktop 1–4)"
 for i in 0 1 2 3; do
-  id=$((118 + i)); keycode=$((18 + i)); char=$((49 + i))
+  id=$((118 + i)); key=$((18 + i))
   defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add "$id" \
-    "<dict><key>enabled</key><true/><key>value</key><dict><key>parameters</key><array><integer>$char</integer><integer>$keycode</integer><integer>262144</integer></array><key>type</key><string>standard</string></dict></dict>"
+    "<dict><key>enabled</key><true/><key>value</key><dict><key>parameters</key><array><integer>65535</integer><integer>$key</integer><integer>262144</integer></array><key>type</key><string>standard</string></dict></dict>"
 done
 /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u 2>/dev/null || true
 
 echo "==> Keeping Spaces in a fixed order (needed for the grid)"
 defaults write com.apple.dock mru-spaces -bool false
-killall Dock
+killall Dock 2>/dev/null || true
 
-echo "==> Setting Rectangle to Unity keys (Ctrl+Cmd+arrows)"
-R=com.knollsoft.Rectangle
-CTRL_CMD=1310720; CTRL_OPT_SHIFT=917504
-defaults write $R alternateDefaultShortcuts -bool true
-defaults write $R leftHalf   -dict keyCode -int 123 modifierFlags -int $CTRL_CMD
-defaults write $R rightHalf  -dict keyCode -int 124 modifierFlags -int $CTRL_CMD
-defaults write $R maximize   -dict keyCode -int 126 modifierFlags -int $CTRL_CMD
-defaults write $R restore    -dict keyCode -int 125 modifierFlags -int $CTRL_CMD
-# move top/bottom half off Ctrl+Opt+Up/Down so they don't clash with the grid keys
-defaults write $R topHalf    -dict keyCode -int 126 modifierFlags -int $CTRL_OPT_SHIFT
-defaults write $R bottomHalf -dict keyCode -int 125 modifierFlags -int $CTRL_OPT_SHIFT
+# A rebuilt app has a new signature, so clear old permission entries; macOS will ask again cleanly.
+tccutil reset Accessibility "$BUNDLE_ID" >/dev/null 2>&1 || true
+tccutil reset ScreenCapture "$BUNDLE_ID" >/dev/null 2>&1 || true
 
-echo "==> Starting apps"
-killall Rectangle 2>/dev/null || true
-killall Hammerspoon 2>/dev/null || true
-sleep 1
-open -a Rectangle
-open -a Hammerspoon
-
+open "$DEST/Griddy.app"
 cat <<'EOF'
 
-Done! Two manual steps left:
-  1. System Settings -> Privacy & Security -> Accessibility:
-     switch ON Hammerspoon and Rectangle.
-  2. Hammerspoon menu-bar icon -> Reload Config.
-     (If Ctrl+Alt+arrows doesn't switch desktops, log out and back in once.)
-
-Shortcuts:
-  Ctrl+Alt+arrows        switch desktop in the 2x2 grid
-  Ctrl+Alt+Shift+arrows  move the active window to that desktop
-  Ctrl+Cmd+arrows        snap window (left/right half, maximise, restore)
+✅ Griddy is installed in ~/Applications and running (look for the 2×2 icon in your menu bar).
+   1. Allow Accessibility and Screen Recording when macOS asks.
+   2. Quit Griddy from its menu and open it again so Screen Recording takes effect.
+   3. Make sure you have 4 desktops (Mission Control → +).
 EOF

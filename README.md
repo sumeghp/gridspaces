@@ -1,27 +1,32 @@
 # griddy
 
-**Unity-like grid for macOS**: Ubuntu Unity-style 2×2 workspaces and window snapping.
+**Unity-style 2×2 workspaces for macOS.** A small native menu-bar app.
 
-macOS Spaces only sit in a row. This turns them into a 2×2 grid you move around with the
-arrow keys, as in Ubuntu 16.04's Unity, with a grid pop-up, a menu-bar indicator and
-"take this window with me".
+macOS lines up Spaces in a single row. Griddy arranges Desktops 1–4 as a 2×2 grid, as
+in Ubuntu's Unity. You move around it with the arrow keys and can take the current
+window with you. A frosted-glass HUD shows where you are.
 
 ## Features
 
 | Shortcut | What it does |
 |---|---|
-| `Ctrl+Alt+←↑→↓` | Switch desktop in the 2×2 grid (with a Unity-style grid pop-up) |
-| `Ctrl+Alt+Shift+←↑→↓` | Move the active window to that desktop and follow it |
-| `Ctrl+Cmd+←/→` | Snap window to left / right half |
-| `Ctrl+Cmd+↑ / ↓` | Maximise / restore |
-| Drag window to edge/corner | Snap to half / quarter |
+| `⌃⌥ + ←↑→↓` | Switch to the neighbouring desktop in the grid |
+| `⇧⌃⌥ + ←↑→↓` | Carry the focused window to that desktop |
 
-- **Menu-bar indicator**: a mini 2×2 grid showing your current desktop. Click it to jump.
-- Automatically creates 4 desktops if you have fewer.
+- **Grid HUD**: a 300×300 frosted-glass panel in the centre of the screen. It shows four
+  cards, highlights the active desktop with an accent tag and drop shadow, and shows icons
+  of the apps on each desktop. It stays up while you hold `⌃⌥` and fades out 0.8s after
+  you let go.
+- **Vertical slides**: moving up or down slides the screen vertically instead of
+  sideways (see *How it works*).
+- **Menu-bar indicator**: a mini 2×2 grid with the current position (e.g. *Top-Left*).
+  Click it to jump to any desktop, change the label style, turn on Launch at Login, or fix
+  setup problems it detects.
 
 ## Install
 
-Requires macOS 14+ and [Homebrew](https://brew.sh).
+Requires macOS 13 or later (vertical slides need macOS 14) and Apple's Command Line Tools.
+The script offers to install the tools if they're missing. Xcode is not needed.
 
 ```bash
 git clone https://github.com/sumeghp/griddy.git
@@ -30,12 +35,15 @@ cd griddy
 ```
 
 Then:
-1. **System Settings → Privacy & Security → Accessibility**: switch on **Hammerspoon** and **Rectangle**.
-2. Hammerspoon menu-bar icon → **Reload Config**.
-3. If `Ctrl+Alt+arrows` doesn't switch desktops, log out and back in once.
-4. If Rectangle asks about macOS tiling, choose **Disable in macOS**.
+1. Allow **Accessibility** and **Screen Recording** for Griddy when macOS asks
+   (System Settings → Privacy & Security).
+2. Quit Griddy from its menu and open it again from `~/Applications` so Screen Recording
+   takes effect.
+3. Make sure you have 4 desktops: open Mission Control and click **+**.
+4. If `⌃⌥ + arrows` doesn't switch desktops, log out and back in once.
 
-Your existing `~/.hammerspoon/init.lua`, if any, is backed up first.
+The installer also turns on macOS's `⌃1`–`⌃4` "Switch to Desktop" shortcuts and turns off
+"Automatically rearrange Spaces based on most recent use", so the grid order stays fixed.
 
 ## Uninstall
 
@@ -45,24 +53,49 @@ Your existing `~/.hammerspoon/init.lua`, if any, is backed up first.
 
 ## How it works
 
-- Built on [Hammerspoon](https://www.hammerspoon.org) (Lua automation) and
-  [Rectangle](https://rectangleapp.com) (snapping). It needs no SIP changes and no
-  private frameworks.
-- **Grid**: macOS desktops 1–4 are mapped to a 2×2 layout. The arrow keys work out the
-  neighbouring cell and trigger macOS's own `Ctrl+N` "Switch to Desktop" shortcut.
-- **Moving windows**: Apple blocks the direct "move window to Space" API, so the script
-  presses on an empty spot in the title bar, switches desktop, then releases. For Chrome
-  and Electron apps (VS Code), it reads the accessibility tree to avoid tabs and buttons.
-  If no safe spot exists, it does nothing rather than tear off a tab.
+macOS has no public API for Spaces, so Griddy combines a few well-known techniques:
+
+- **Grid**: Desktops 1–4 map to a 2×2 layout. Griddy reads the current desktop through
+  private CoreGraphics (SkyLight) calls, works out the neighbouring cell, and sends
+  macOS's own `⌃N` "Switch to Desktop" shortcut.
+- **Carrying windows**: Apple blocks direct "move window to Space" calls. Griddy instead
+  holds the window's title bar just right of the traffic-light buttons, switches desktop,
+  then lets go, the same trick Amethyst uses.
+- **Vertical slides**: macOS always animates Spaces sideways. For up/down moves Griddy
+  snapshots the screen with ScreenCaptureKit and covers it while the real switch happens.
+  It then snapshots the new desktop, slides the two pictures vertically and uncovers the
+  screen. This is why Screen Recording permission is needed.
+- **Hot keys** use Carbon `RegisterEventHotKey`, so no keystroke monitoring is involved.
 
 ## Known limits
 
-- Desktops still switch with macOS's sideways slide animation.
-- Moving windows doesn't work for full-screen windows, and may not work for apps
-  without a draggable title bar.
-- On notched MacBooks with many menu-bar apps, the indicator can hide behind the notch.
-  Use [Ice](https://github.com/jordanbaird/Ice) to make room.
-- Single display only (uses the main screen).
+- Vertical slides add a short delay (about 0.1–0.2s) before the slide starts, and key
+  presses during the slide are ignored. Carrying a window uses the normal sideways slide.
+- Carrying windows doesn't work for full-screen windows. It may also fail for apps without
+  a normal title bar.
+- Built for a single display, using the desktops on the screen under the pointer.
+- If another app (e.g. Rectangle) already uses `⌃⌥ + arrows`, Griddy's menu lists which
+  shortcuts are taken.
+- Each rebuild changes the app's ad-hoc signature, so macOS asks for permissions again.
+
+## Troubleshooting
+
+**Build fails with `redefinition of module 'SwiftBridging'`**: a leftover file from an
+older Command Line Tools install. Move it aside and rebuild:
+
+```bash
+sudo mv /Library/Developer/CommandLineTools/usr/include/swift/module.modulemap \
+        /Library/Developer/CommandLineTools/usr/include/swift/module.modulemap.old
+```
+
+If that doesn't help, reinstall the tools:
+`sudo rm -rf /Library/Developer/CommandLineTools && xcode-select --install`.
+
+## Previous version
+
+The first griddy was built on Hammerspoon and Rectangle, and also did window snapping.
+It's preserved at the [`v1-hammerspoon`](https://github.com/sumeghp/griddy/tree/v1-hammerspoon) tag.
+If you have it installed, run its `uninstall.sh` before installing this version.
 
 ## License
 
